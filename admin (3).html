@@ -1,0 +1,38 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yayo - Quản trị</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;background:#fff6f9;color:#3b1f3f;margin:0}
+header{background:#3b1f3f;color:#fff;padding:14px 20px;display:flex;justify-content:space-between}header a{color:#ffd43b}
+main{max-width:1100px;margin:auto;padding:16px}.so{display:flex;gap:12px;flex-wrap:wrap}
+.the,section{background:#fff;border-radius:14px;padding:16px}.the{flex:1;min-width:150px}.the b{display:block;font-size:24px;color:#e8387f}
+section{margin-top:16px;overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:600px}td,th{text-align:left;padding:8px;border-bottom:1px solid #eee}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid #ddd;border-radius:8px}button{background:#e8387f;color:#fff;border:0;cursor:pointer}
+td img{width:56px;height:56px;object-fit:cover;border-radius:8px;vertical-align:middle}
+form{display:flex;gap:8px;flex-wrap:wrap}
+</style></head><body>
+<header><b>Yayo · Quản trị</b><a href="index.html" target="_blank">Xem cửa hàng</a></header>
+<main><div class="so" id="so"></div>
+<section><h2>Đơn hàng</h2><table id="don"></table></section>
+<section><h2 id="td">Thêm sản phẩm</h2><form id="f">
+<input name="ten" placeholder="Tên sản phẩm" required><input name="loai" placeholder="Danh mục" required><input name="gia" type="number" min="1000" placeholder="Giá (đ)" required><input name="kho" type="number" min="0" placeholder="Tồn kho" required><input name="anh" placeholder="Link ảnh hoặc tên file" required><button>Lưu sản phẩm</button><button type="reset">Hủy</button></form>
+<table id="sp"></table></section></main>
+<script>
+const hinh=a=>/^https?:|\.(jpe?g|png|webp)$/i.test(a)?`<img src="${/^https?:/i.test(a)?'':'hinh/'}${esc(a)}" alt="" onerror="this.replaceWith('Chưa hiện được ảnh')">`:esc(a);
+const $=id=>document.getElementById(id),tien=n=>n.toLocaleString('vi-VN')+'đ',esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const doc=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}},luu=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const TT=['Chờ xác nhận','Đang giao','Hoàn thành','Đã hủy'],F=$('f');let sua=null;
+function ve(){const sp=doc('yayo_sp2'),don=doc('yayo_don');
+ $('so').innerHTML=[['Doanh thu (đơn hoàn thành)',tien(don.filter(d=>d.tt==TT[2]).reduce((t,d)=>t+d.tong,0))],['Số đơn hàng',don.length],['Số sản phẩm',sp.length],['Sắp hết hàng (≤5)',sp.filter(s=>s.kho<=5).length]].map(a=>`<div class="the">${a[0]}<b>${a[1]}</b></div>`).join('');
+ $('don').innerHTML='<tr><th>Mã<th>Khách hàng<th>Sản phẩm<th>Tổng<th>Trạng thái</tr>'+(don.map((d,i)=>`<tr><td>${esc(d.ma)}<td>${esc(d.ten)}<br>${esc(d.sdt)}<br><small>${esc(d.dc)}</small><td>${d.hang.map(esc).join('<br>')}<td>${tien(d.tong)}<td><select data-i="${i}" ${d.tt==TT[3]?'disabled':''}>${TT.map(t=>`<option ${t==d.tt?'selected':''}>${t}</option>`).join('')}</select></tr>`).join('')||'<tr><td colspan="5">Chưa có đơn. Hãy đặt thử một đơn ở trang cửa hàng.</tr>');
+ $('sp').innerHTML='<tr><th>Sản phẩm<th>Danh mục<th>Giá<th>Kho<th></tr>'+(sp.map(s=>`<tr><td>${hinh(s.anh)} ${esc(s.ten)}<td>${esc(s.loai)}<td>${tien(s.gia)}<td>${s.kho}<td><button data-s="${s.id}">Sửa</button> <button data-x="${s.id}">Xóa</button></tr>`).join('')||'<tr><td colspan="5">Chưa có sản phẩm. Mở index.html một lần để nạp dữ liệu mẫu.</tr>')}
+F.onsubmit=e=>{e.preventDefault();const sp=doc('yayo_sp2'),o=Object.fromEntries(new FormData(F));o.gia=+o.gia;o.kho=+o.kho;o.id=sua||Date.now();
+ const i=sp.findIndex(s=>s.id==o.id);i<0?sp.push(o):sp[i]=o;luu('yayo_sp2',sp);F.reset();ve()};
+F.onreset=()=>{sua=null;$('td').textContent='Thêm sản phẩm'};
+document.onclick=e=>{const {s,x}=e.target.dataset,sp=doc('yayo_sp2');
+ if(s){const o=sp.find(p=>p.id==s);for(const k of['ten','loai','gia','kho','anh'])F[k].value=o[k];sua=o.id;$('td').textContent='Sửa sản phẩm';F.scrollIntoView()}
+ if(x&&confirm('Xóa sản phẩm này?')){luu('yayo_sp2',sp.filter(p=>p.id!=x));ve()}};
+document.onchange=e=>{const i=e.target.dataset.i;if(i===undefined)return;const don=doc('yayo_don'),d=don[i];d.tt=e.target.value;
+ if(d.tt==TT[3]){const sp=doc('yayo_sp2');d.hang.forEach(h=>{const [,t,n]=h.match(/^(.*) x(\d+)$/),p=sp.find(p=>p.ten==t);if(p)p.kho+=+n});luu('yayo_sp2',sp)}
+ luu('yayo_don',don);ve()};
+onstorage=ve;ve();
+</script></body></html>
